@@ -7,9 +7,13 @@ import (
 )
 
 var (
-	sharePathRE       = regexp.MustCompile(`^/share/([^/?#]+)/?$`)
+	sharePathRE       = regexp.MustCompile(`^/(?:share|s)/([A-Za-z0-9_-]+)/?$`)
 	geminiPathRE      = regexp.MustCompile(`^/share/([A-Za-z0-9]+)/?$`)
 	geminiShortPathRE = regexp.MustCompile(`^/([A-Za-z0-9]+)/?$`)
+	deepseekPathRE    = regexp.MustCompile(`^/share/([A-Za-z0-9_-]+)/?$`)
+	doubaoPathRE      = regexp.MustCompile(`^/thread/([A-Za-z0-9_-]+)/?$`)
+	claudePathRE      = regexp.MustCompile(`(?i)^/share/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/?$`)
+	geminiGcoPathRE   = regexp.MustCompile(`^/gemini/share/([A-Za-z0-9]+)/?$`)
 )
 
 // InvalidURLError indicates that a URL is not a supported public share URL.
@@ -33,6 +37,14 @@ func providerAndPath(host string) (string, *regexp.Regexp) {
 		return "gemini", geminiPathRE
 	case "share.gemini.google":
 		return "gemini", geminiShortPathRE
+	case "g.co":
+		return "gemini", geminiGcoPathRE
+	case "chat.deepseek.com":
+		return "deepseek", deepseekPathRE
+	case "doubao.com", "www.doubao.com":
+		return "doubao", doubaoPathRE
+	case "claude.ai":
+		return "claude", claudePathRE
 	default:
 		return "", nil
 	}
@@ -55,7 +67,7 @@ func ValidateShareURL(rawURL string) error {
 	}
 	_, path := providerAndPath(parsed.Hostname())
 	if path == nil {
-		return &InvalidURLError{URL: rawURL, Reason: "host must be a supported ChatGPT or Gemini sharing host"}
+		return &InvalidURLError{URL: rawURL, Reason: "host must be a supported public sharing host"}
 	}
 	if !path.MatchString(parsed.Path) {
 		return &InvalidURLError{URL: rawURL, Reason: "path must point to a public conversation share"}

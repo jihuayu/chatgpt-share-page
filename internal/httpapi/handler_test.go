@@ -40,6 +40,10 @@ func (f *fakeFetcher) FetchGemini(ctx context.Context, rawURL string) (string, e
 	return f.FetchHTML(ctx, rawURL)
 }
 
+func (f *fakeFetcher) FetchStructuredShare(ctx context.Context, rawURL string) (string, error) {
+	return f.FetchHTML(ctx, rawURL)
+}
+
 func testPage(t *testing.T, title string) string {
 	return testPageWithMessages(t, title, 2)
 }
@@ -743,5 +747,36 @@ func TestImportParseFailure(t *testing.T) {
 	}
 	if body["error"].(map[string]any)["code"] != "parse_failed" {
 		t.Errorf("code = %v", body)
+	}
+}
+
+func TestStructuredProvidersImportAndRender(t *testing.T) {
+	samples := []struct{ name, url, payload, provider string }{
+		{"deepseek", "https://chat.deepseek.com/share/sample", `{"data":{"biz_data":{"title":"Sample","messages":[{"role":"USER","fragments":[{"type":"REQUEST","content":"Question"}]},{"role":"ASSISTANT","fragments":[{"type":"RESPONSE","content":"Answer"}]}]}}}`, "DeepSeek"},
+		{"doubao", "https://www.doubao.com/thread/sample", `{"data":{"share_info":{"share_name":"Sample"},"message_snapshot":{"message_list":[{"index_in_conv":0,"user_type":1,"content_block":[{"content":{"text_block":{"text":"Question"}}}]},{"index_in_conv":1,"user_type":2,"content_block":[{"content":{"text_block":{"text":"Answer"}}}]}]}}}`, "豆包"},
+		{"claude", "https://claude.ai/share/9581bb8e-5cdf-40c8-b173-3d311fb6ee37", `{"snapshot_name":"Sample","chat_messages":[{"sender":"human","text":"Question"},{"sender":"assistant","text":"Answer"}]}`, "Claude"},
+	}
+	for _, sample := range samples {
+		t.Run(sample.name, func(t *testing.T) {
+			env := newTestEnv(t)
+			env.fetch.page = sample.payload
+			response, result := doJSON(t, http.MethodPost, env.server.URL+"/api/v1/snapshots", "", map[string]any{"url": sample.url})
+			if response.StatusCode != 201 {
+				t.Fatalf("import=%d %v", response.StatusCode, result)
+			}
+			slug := result["slug"].(string)
+			page, err := env.server.Client().Get(env.server.URL + "/c/" + slug)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer page.Body.Close()
+			html, err := io.ReadAll(page.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if page.StatusCode != 200 || !strings.Contains(string(html), "与 "+sample.provider+" 的对话") || !strings.Contains(string(html), "Answer") {
+				t.Fatalf("page=%d missing provider or text", page.StatusCode)
+			}
+		})
 	}
 }

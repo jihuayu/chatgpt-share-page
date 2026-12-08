@@ -6,7 +6,12 @@ func TestValidateShareURL(t *testing.T) {
 	valid := []string{
 		"https://share.gemini.google/l0Qbcd",
 		"https://gemini.google.com/share/example123",
+		"https://g.co/gemini/share/example123",
+		"https://chat.deepseek.com/share/example-123",
+		"https://www.doubao.com/thread/example_123",
+		"https://claude.ai/share/9581bb8e-5cdf-40c8-b173-3d311fb6ee37",
 		"https://chatgpt.com/share/abc-123",
+		"https://chatgpt.com/s/t_example",
 		"https://www.chatgpt.com/share/abc",
 		"https://chat.openai.com/share/abc",
 		"https://www.chat.openai.com/share/abc-123_extra",
@@ -24,6 +29,10 @@ func TestValidateShareURL(t *testing.T) {
 		"http://chatgpt.com/share/abc", // non-https
 		"https://gemini.google.com/app/abc",
 		"https://share.gemini.google/foo/bar",
+		"https://g.co/evil/example123",
+		"https://chat.deepseek.com/api/v0/share/content",
+		"https://www.doubao.com/thread/abc/extra",
+		"https://claude.ai/share/not-a-uuid",
 		"https://evil.com/share/abc",            // wrong host
 		"https://chatgpt.com.evil.com/share/x",  // suffix host
 		"https://chatgpt.com/c/abc",             // wrong path

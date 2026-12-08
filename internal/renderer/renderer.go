@@ -28,7 +28,7 @@ import (
 var templatesFS embed.FS
 
 // Version is bumped whenever the rendered output shape changes.
-const Version = "r6"
+const Version = "r7"
 
 // pageScript powers copy buttons and the theme toggle on full pages.
 const mediaScript = `(function(){document.querySelectorAll('.chat-image img').forEach(function(img){
@@ -230,6 +230,12 @@ func (r *Renderer) viewData(snapshot *conversation.ConversationSnapshot, script 
 	providerName := "ChatGPT"
 	if snapshot.Source.Provider == "gemini" {
 		providerName = "Gemini"
+	} else if snapshot.Source.Provider == "deepseek" {
+		providerName = "DeepSeek"
+	} else if snapshot.Source.Provider == "doubao" {
+		providerName = "豆包"
+	} else if snapshot.Source.Provider == "claude" {
+		providerName = "Claude"
 	}
 	location := time.UTC
 	if tz := snapshot.Metadata.Timezone; tz != "" {
@@ -343,6 +349,12 @@ func (r *Renderer) blockHTML(block conversation.ContentBlock) (template.HTML, er
 			return "", fmt.Errorf("markdown block: %w", err)
 		}
 		return template.HTML(out), nil
+	case "html":
+		out, err := r.staticHTML(block.Content)
+		if err != nil {
+			return "", fmt.Errorf("static HTML block: %w", err)
+		}
+		return template.HTML(`<div class="static-app-preview">` + out + `</div>`), nil
 	case "code":
 		out, err := r.renderCode(block.Content, block.Language)
 		if err != nil {
@@ -376,7 +388,11 @@ func (r *Renderer) blockHTML(block conversation.ContentBlock) (template.HTML, er
 		var b strings.Builder
 		b.WriteString(`<div class="media-placeholder"><span aria-hidden="true">▤</span><span>已上传文件</span>`)
 		if block.Title != "" && !strings.HasPrefix(block.Title, "file_") {
-			b.WriteString(`<span class="att-name">` + html.EscapeString(block.Title) + `</span>`)
+			if link := conversation.PublicImageURL(block.URL); link != "" {
+				b.WriteString(`<a class="att-name" href="` + html.EscapeString(link) + `" target="_blank" rel="noopener noreferrer">` + html.EscapeString(block.Title) + `</a>`)
+			} else {
+				b.WriteString(`<span class="att-name">` + html.EscapeString(block.Title) + `</span>`)
+			}
 		}
 		b.WriteString(`</div>`)
 		return template.HTML(b.String()), nil

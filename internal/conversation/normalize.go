@@ -324,6 +324,10 @@ func contentBlocks(message, content, metadata map[string]any) []ContentBlock {
 		return nil
 	}
 
+	if rendered, ok := metadata["rendered_html"].(string); ok && strings.TrimSpace(rendered) != "" {
+		blocks := attachmentBlocks(message, metadata, nil)
+		return append(blocks, ContentBlock{Type: "html", Content: rendered})
+	}
 	parts, _ := content["parts"].([]any)
 	var blocks []ContentBlock
 	var imageParts []map[string]any
@@ -336,6 +340,10 @@ func contentBlocks(message, content, metadata map[string]any) []ContentBlock {
 		case map[string]any:
 			if stringValue(typed["content_type"]) == "image_asset_pointer" {
 				imageParts = append(imageParts, typed)
+			} else if stringValue(typed["content_type"]) == "static_html" {
+				if text := stringValue(typed["text"]); strings.TrimSpace(text) != "" {
+					blocks = append(blocks, ContentBlock{Type: "html", Content: text})
+				}
 			} else {
 				blocks = append(blocks, attachmentBlockFromPart(typed))
 			}
@@ -412,10 +420,16 @@ func attachmentBlocks(message, metadata map[string]any, imageParts []map[string]
 		if name == "" {
 			name = "attachment"
 		}
+		mime := stringValue(attachment["mime_type"])
+		kind := "attachment"
+		if strings.HasPrefix(strings.ToLower(mime), "image/") {
+			kind = "image"
+		}
 		blocks = append(blocks, ContentBlock{
-			Type:      "attachment",
+			Type:      kind,
 			Title:     name,
-			Content:   describeAttachment(stringValue(attachment["mime_type"]), attachment["size"], nil),
+			URL:       PublicImageURL(stringValue(attachment["url"])),
+			Content:   describeAttachment(mime, attachment["size"], nil),
 			AssetName: id,
 		})
 	}

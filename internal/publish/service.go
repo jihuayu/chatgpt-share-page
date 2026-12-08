@@ -22,7 +22,7 @@ import (
 )
 
 // extractorVersion identifies the payload extraction/normalization pipeline.
-const extractorVersion = "e2"
+const extractorVersion = "e3"
 
 // StorageError indicates a SQLite or filesystem write failure.
 type StorageError struct{ Err error }
@@ -75,6 +75,7 @@ type Fetcher interface {
 	FetchHTML(ctx context.Context, rawURL string) (string, error)
 	ResolveGeminiShareURL(ctx context.Context, rawURL string) (string, error)
 	FetchGemini(ctx context.Context, canonicalURL string) (string, error)
+	FetchStructuredShare(ctx context.Context, rawURL string) (string, error)
 }
 
 // Service wires together the pipeline dependencies.
@@ -473,6 +474,15 @@ func (s *Service) buildSnapshot(ctx context.Context, req ImportRequest, snapshot
 	if provider == "gemini" {
 		fetch = s.fetcher.FetchGemini
 		extract = extractor.ExtractGeminiConversation
+	} else if provider == "deepseek" {
+		fetch = s.fetcher.FetchStructuredShare
+		extract = extractor.ExtractDeepSeekConversation
+	} else if provider == "doubao" {
+		fetch = s.fetcher.FetchStructuredShare
+		extract = extractor.ExtractDoubaoConversation
+	} else if provider == "claude" {
+		fetch = s.fetcher.FetchStructuredShare
+		extract = extractor.ExtractClaudeConversation
 	}
 	payload, err := fetch(fetchCtx, sourceURL)
 	if err != nil {
@@ -492,6 +502,7 @@ func (s *Service) buildSnapshot(ctx context.Context, req ImportRequest, snapshot
 	}
 	snapshot.ID = snapshotID
 	snapshot.Source.Provider = provider
+	snapshot.Source.ShareID = security.ExtractShareID(sourceURL)
 	return snapshot, raw, nil
 }
 

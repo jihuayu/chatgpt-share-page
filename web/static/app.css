@@ -162,3 +162,22 @@ pre:hover .copy-btn, .copy-btn:focus { opacity: 1; }
 .copy-btn.copied { color: var(--accent); border-color: var(--accent); }
 
 footer.page-foot { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.8rem; }
+.static-app-preview {
+  margin: 1.5em 0;
+  padding: 1.5em;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.static-app-preview article {
+  margin-inline: auto;
+}
+
+.static-app-preview article p {
+  margin: 0 0 1em;
+}
+
+.static-app-preview article p:last-child {
+  margin-bottom: 0;
+}

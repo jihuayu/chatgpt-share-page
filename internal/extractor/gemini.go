@@ -45,17 +45,49 @@ func decodeGeminiTranscript(response []any) (map[string]any, error) {
 		id, _ := geminiField(turn, 0, 1).(string)
 		user, _ := geminiField(turn, 2, 0, 0).(string)
 		reply, _ := geminiField(turn, 3, 0, 0, 1, 0).(string)
-		if strings.TrimSpace(user) != "" {
-			nodes = append(nodes, textNode(id+"-user", "user", user))
+		var userFiles, assistantFiles []any
+		geminiAttachments(geminiField(turn, 2, 0, 4), &userFiles, 0)
+		geminiAttachments(geminiField(turn, 3), &assistantFiles, 0)
+		if strings.TrimSpace(user) != "" || len(userFiles) > 0 {
+			node := textNode(id+"-user", "user", user)
+			node["message"].(map[string]any)["metadata"] = map[string]any{"attachments": userFiles}
+			nodes = append(nodes, node)
 		}
-		if strings.TrimSpace(reply) != "" {
-			nodes = append(nodes, textNode(id+"-assistant", "assistant", reply))
+		if strings.TrimSpace(reply) != "" || len(assistantFiles) > 0 {
+			node := textNode(id+"-assistant", "assistant", reply)
+			node["message"].(map[string]any)["metadata"] = map[string]any{"attachments": assistantFiles}
+			nodes = append(nodes, node)
 		}
 	}
 	if len(nodes) == 0 {
 		return nil, &ParseError{Message: "Gemini did not include any shared conversation text"}
 	}
 	return map[string]any{"title": title, "linear_conversation": nodes}, nil
+}
+
+func geminiAttachments(value any, result *[]any, depth int) {
+	if depth > 8 {
+		return
+	}
+	values, ok := value.([]any)
+	if !ok {
+		return
+	}
+	if len(values) >= 12 {
+		name, nameOK := values[2].(string)
+		url, urlOK := values[3].(string)
+		mime, mimeOK := values[11].(string)
+		if urlOK && mimeOK && strings.HasPrefix(url, "https://") && strings.Contains(mime, "/") {
+			if !nameOK {
+				name = "attachment"
+			}
+			*result = append(*result, map[string]any{"name": name, "url": url, "mime_type": mime})
+			return
+		}
+	}
+	for _, child := range values {
+		geminiAttachments(child, result, depth+1)
+	}
 }
 
 // geminiField follows a tuple path, allowing missing fields in partial turns.

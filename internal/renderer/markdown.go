@@ -46,9 +46,9 @@ func newMarkdown() goldmark.Markdown {
 func newSanitizer() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	p.AllowElements(
-		"a", "abbr", "blockquote", "br", "code", "dd", "del", "details", "div",
+		"a", "abbr", "article", "blockquote", "br", "code", "dd", "del", "details", "div",
 		"dl", "dt", "em", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5",
-		"h6", "hr", "input", "li", "mark", "ol", "p", "pre", "s", "section",
+		"h6", "hr", "img", "input", "li", "mark", "ol", "p", "pre", "s", "section",
 		"span", "strong", "sub", "summary", "sup", "table", "tbody", "td",
 		"tfoot", "th", "thead", "tr", "u", "ul",
 	)
@@ -58,6 +58,8 @@ func newSanitizer() *bluemonday.Policy {
 	p.AllowAttrs("id").OnElements("h1", "h2", "h3", "h4", "h5", "h6")
 	p.AllowURLSchemes("https")
 	p.AllowAttrs("href").Matching(httpsURLRE).OnElements("a")
+	p.AllowAttrs("src").Matching(httpsURLRE).OnElements("img")
+	p.AllowAttrs("alt").OnElements("img")
 	p.AllowAttrs("title").OnElements("a", "abbr")
 	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
 	p.AllowAttrs("checked", "disabled").OnElements("input")
