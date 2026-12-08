@@ -51,7 +51,7 @@ type ConversationMsg struct {
 
 // ContentBlock is a typed piece of message content.
 type ContentBlock struct {
-	Type      string `json:"type"` // markdown/code/quote/citation/attachment
+	Type      string `json:"type"` // markdown/html/code/quote/citation/attachment
 	Content   string `json:"content,omitempty"`
 	Language  string `json:"language,omitempty"`
 	Title     string `json:"title,omitempty"`

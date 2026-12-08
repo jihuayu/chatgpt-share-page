@@ -192,3 +192,23 @@ func TestSlugify(t *testing.T) {
 		t.Error("slug too long")
 	}
 }
+
+func TestPublicAttachmentsPreserveHTTPSLocations(t *testing.T) {
+	raw := map[string]any{"linear_conversation": []any{map[string]any{"message": map[string]any{"id": "a", "author": map[string]any{"role": "assistant"}, "content": map[string]any{"parts": []any{"Answer"}}, "metadata": map[string]any{"attachments": []any{map[string]any{"name": "chart.png", "mime_type": "image/png", "url": "https://example.com/chart.png"}, map[string]any{"name": "report.pdf", "mime_type": "application/pdf", "url": "https://example.com/report.pdf"}}}}}}}
+	snap, err := Normalize(raw, "https://example.com/share/x", Options{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var image, file bool
+	for _, block := range snap.Messages[0].Blocks {
+		if block.Type == "image" && block.URL == "https://example.com/chart.png" {
+			image = true
+		}
+		if block.Type == "attachment" && block.URL == "https://example.com/report.pdf" {
+			file = true
+		}
+	}
+	if !image || !file {
+		t.Fatalf("image=%t file=%t blocks=%+v", image, file, snap.Messages[0].Blocks)
+	}
+}

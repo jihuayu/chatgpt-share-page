@@ -35,7 +35,7 @@
     try {
       parsed = new URL(rawURL);
     } catch (error) {
-      throw new Error("请粘贴完整的 ChatGPT 或 Gemini 分享链接。");
+      throw new Error("请粘贴完整的 AI 对话公开分享链接。");
     }
     var host = parsed.hostname.toLowerCase();
     var chatGPTHost =
@@ -44,16 +44,20 @@
       host === "chat.openai.com" ||
       host === "www.chat.openai.com";
     var allowedPath =
-      (chatGPTHost && /^\/share\/[^/]+\/?$/.test(parsed.pathname)) ||
+      (chatGPTHost && /^\/(?:share|s)\/[a-zA-Z0-9_-]+\/?$/.test(parsed.pathname)) ||
       (host === "gemini.google.com" && /^\/share\/[a-zA-Z0-9]+\/?$/.test(parsed.pathname)) ||
-      (host === "share.gemini.google" && /^\/[a-zA-Z0-9]+\/?$/.test(parsed.pathname));
+      (host === "share.gemini.google" && /^\/[a-zA-Z0-9]+\/?$/.test(parsed.pathname)) ||
+      (host === "g.co" && /^\/gemini\/share\/[a-zA-Z0-9]+\/?$/.test(parsed.pathname)) ||
+      (host === "chat.deepseek.com" && /^\/share\/[a-zA-Z0-9_-]+\/?$/.test(parsed.pathname)) ||
+      ((host === "doubao.com" || host === "www.doubao.com") && /^\/thread\/[a-zA-Z0-9_-]+\/?$/.test(parsed.pathname)) ||
+      (host === "claude.ai" && /^\/share\/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}\/?$/.test(parsed.pathname));
     if (
       parsed.protocol !== "https:" ||
       parsed.username || parsed.password || parsed.port ||
       !allowedPath
     ) {
       throw new Error(
-        "请使用 ChatGPT 或 Gemini 的 HTTPS 公开分享链接。",
+        "请使用 ChatGPT、Gemini、Claude、DeepSeek 或豆包的 HTTPS 公开分享链接。",
       );
     }
   }
