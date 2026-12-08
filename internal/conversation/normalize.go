@@ -340,6 +340,10 @@ func contentBlocks(message, content, metadata map[string]any) []ContentBlock {
 		case map[string]any:
 			if stringValue(typed["content_type"]) == "image_asset_pointer" {
 				imageParts = append(imageParts, typed)
+			} else if stringValue(typed["content_type"]) == "static_html" {
+				if text := stringValue(typed["text"]); strings.TrimSpace(text) != "" {
+					blocks = append(blocks, ContentBlock{Type: "html", Content: text})
+				}
 			} else {
 				blocks = append(blocks, attachmentBlockFromPart(typed))
 			}

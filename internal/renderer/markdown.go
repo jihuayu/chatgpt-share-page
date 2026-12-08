@@ -46,7 +46,7 @@ func newMarkdown() goldmark.Markdown {
 func newSanitizer() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	p.AllowElements(
-		"a", "abbr", "blockquote", "br", "code", "dd", "del", "details", "div",
+		"a", "abbr", "article", "blockquote", "br", "code", "dd", "del", "details", "div",
 		"dl", "dt", "em", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5",
 		"h6", "hr", "img", "input", "li", "mark", "ol", "p", "pre", "s", "section",
 		"span", "strong", "sub", "summary", "sup", "table", "tbody", "td",

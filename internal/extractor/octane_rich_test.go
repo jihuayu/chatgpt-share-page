@@ -3,6 +3,7 @@ package extractor_test
 import (
 	"github.com/jihuayu/chatgpt-share-page/internal/conversation"
 	"github.com/jihuayu/chatgpt-share-page/internal/extractor"
+	"strings"
 	"testing"
 	"time"
 )
@@ -61,5 +62,21 @@ func TestOctanePreservesRenderedStaticHTML(t *testing.T) {
 	}
 	if len(snap.Messages) != 2 || snap.Messages[1].Blocks[0].Type != "html" || snap.Messages[1].Blocks[0].Content != "<h2>Dashboard</h2><p>42</p>" {
 		t.Fatalf("static HTML missing: %+v", snap.Messages)
+	}
+}
+
+func TestOctaneAppBlockAppearsInOriginalPosition(t *testing.T) {
+	page := `<script id="__WEB_MOBILE_DATA__" type="application/json">{"kind":"conversation","conversation":{"userMessageCount":1,"messages":[{"id":"u","role":"user","content":"Question"},{"id":"a","role":"assistant","content":"Before\n\nLog in to view this content.\n\nAfter","source":{"references":[{"type":"client_defined_widget","data":{"category":"app_block","data":{"language":"html","title":"Preview","content":"<article><p>Static preview</p>"}}}]}}]}}</script>`
+	raw, err := extractor.ExtractConversation(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := conversation.Normalize(raw, "https://chatgpt.com/share/id", conversation.Options{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := snap.Messages[1].Blocks
+	if len(blocks) != 3 || blocks[0].Type != "markdown" || blocks[1].Type != "html" || blocks[2].Type != "markdown" || !strings.Contains(blocks[1].Content, "Static preview") || strings.Contains(blocks[0].Content, "Log in") {
+		t.Fatalf("unexpected blocks: %+v", blocks)
 	}
 }

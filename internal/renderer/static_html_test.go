@@ -47,3 +47,23 @@ func TestStaticHTMLShowsEmbeddedSrcdocWithoutScripts(t *testing.T) {
 		t.Fatalf("unsafe embedded content: %s", rendered)
 	}
 }
+
+func TestStaticHTMLKeepsSafePresentationStyles(t *testing.T) {
+	r, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.blockHTML(conversation.ContentBlock{Type: "html", Content: `<article style="font-size:17px;line-height:1.6;max-width:38em;color:#37352f;background:url(https://evil.test/x)"><p>Preview</p></article>`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(got)
+	for _, want := range []string{"17px", "1.6", "38em", "#37352f", "Preview"} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("missing %s in %s", want, html)
+		}
+	}
+	if strings.Contains(html, "evil.test") {
+		t.Fatalf("unsafe style retained: %s", html)
+	}
+}

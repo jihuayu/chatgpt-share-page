@@ -85,6 +85,7 @@ func decodeOctane(raw []byte) (map[string]any, error) {
 		message := node["message"].(map[string]any)
 		var citations []any
 		var attachments []any
+		var appBlocks []string
 		for _, reference := range turn.Source.References {
 			if reference["isHidden"] == true || reference["type"] == "hidden" {
 				continue
@@ -94,10 +95,36 @@ func decodeOctane(raw []byte) (map[string]any, error) {
 					attachments = append(attachments, map[string]any{"name": name})
 				}
 			}
+			if reference["type"] == "client_defined_widget" {
+				data, _ := reference["data"].(map[string]any)
+				app, _ := data["data"].(map[string]any)
+				if data["category"] == "app_block" && app["language"] == "html" {
+					if content, ok := app["content"].(string); ok && strings.TrimSpace(content) != "" {
+						appBlocks = append(appBlocks, content)
+					}
+				}
+			}
 			collectOctaneSources(reference["data"], &citations, 0)
 		}
-		if strings.TrimSpace(turn.Content) == "" && strings.TrimSpace(turn.RenderedHTML) == "" && len(attachments) == 0 {
+		if strings.TrimSpace(turn.Content) == "" && strings.TrimSpace(turn.RenderedHTML) == "" && len(attachments) == 0 && len(appBlocks) == 0 {
 			continue
+		}
+		if len(appBlocks) > 0 {
+			const placeholder = "Log in to view this content."
+			var parts []any
+			if strings.Count(turn.Content, placeholder) == len(appBlocks) {
+				segments := strings.Split(turn.Content, placeholder)
+				for i, block := range appBlocks {
+					parts = append(parts, segments[i], map[string]any{"content_type": "static_html", "text": block})
+				}
+				parts = append(parts, segments[len(segments)-1])
+			} else {
+				parts = append(parts, turn.Content)
+				for _, block := range appBlocks {
+					parts = append(parts, map[string]any{"content_type": "static_html", "text": block})
+				}
+			}
+			message["content"].(map[string]any)["parts"] = parts
 		}
 		renderedHTML := ""
 		if strings.TrimSpace(turn.Content) == "" {

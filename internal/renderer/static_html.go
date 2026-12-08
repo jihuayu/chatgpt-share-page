@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 
 	xhtml "golang.org/x/net/html"
@@ -56,5 +57,10 @@ func (r *Renderer) staticHTML(source string) (string, error) {
 			return "", err
 		}
 	}
-	return r.policy.Sanitize(out.String()), nil
+	policy := newSanitizer()
+	length := regexp.MustCompile(`^(?:0|[0-9]{1,4}(?:\.[0-9]{1,3})?(?:px|em|rem|%))$`)
+	policy.AllowStyles("font-size", "max-width", "padding").Matching(length).OnElements("article", "div", "p", "span")
+	policy.AllowStyles("line-height").Matching(regexp.MustCompile(`^[0-9]{1,2}(?:\.[0-9]{1,3})?$`)).OnElements("article", "div", "p", "span")
+	policy.AllowStyles("color", "background-color").Matching(regexp.MustCompile(`^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$`)).OnElements("article", "div", "p", "span")
+	return policy.Sanitize(out.String()), nil
 }

@@ -354,7 +354,7 @@ func (r *Renderer) blockHTML(block conversation.ContentBlock) (template.HTML, er
 		if err != nil {
 			return "", fmt.Errorf("static HTML block: %w", err)
 		}
-		return template.HTML(out), nil
+		return template.HTML(`<div class="static-app-preview">` + out + `</div>`), nil
 	case "code":
 		out, err := r.renderCode(block.Content, block.Language)
 		if err != nil {
