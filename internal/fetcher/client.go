@@ -15,9 +15,11 @@ import (
 )
 
 const (
-	defaultMaxHTML   = 20 << 20
-	maxFetchAttempts = 3
-	retryDelay       = 100 * time.Millisecond
+	// ChatGPT sends a link preview instead of a conversation to generic clients.
+	shareDocumentUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	defaultMaxHTML         = 20 << 20
+	maxFetchAttempts       = 3
+	retryDelay             = 100 * time.Millisecond
 )
 
 // Keep the fetch path compatible with TLS-inspecting proxies that cannot
@@ -32,18 +34,24 @@ var classicCurvePreferences = []tls.CurveID{
 // FetchError indicates a failure while downloading the share page.
 type FetchError struct {
 	URL        string
+	Provider   string
 	StatusCode int
 	Err        error
 }
 
 func (e *FetchError) Error() string {
+	provider := e.Provider
+	if provider == "" {
+		provider = "ChatGPT"
+	}
 	if e.StatusCode != 0 {
-		return fmt.Sprintf("ChatGPT returned HTTP %d", e.StatusCode)
+		return fmt.Sprintf("%s returned HTTP %d", provider, e.StatusCode)
 	}
+	message := "could not download " + provider + " share page"
 	if e.Err != nil {
-		return "could not download ChatGPT share page: " + e.Err.Error()
+		return message + ": " + e.Err.Error()
 	}
-	return "could not download ChatGPT share page"
+	return message
 }
 
 func (e *FetchError) Unwrap() error { return e.Err }
@@ -66,7 +74,7 @@ func NewClient() *Client {
 	return &Client{
 		MaxHTMLSize:  defaultMaxHTML,
 		MaxRedirects: 3,
-		UserAgent:    "chatgpt-share-page/1.0",
+		UserAgent:    shareDocumentUserAgent,
 	}
 }
 
@@ -74,6 +82,9 @@ func NewClient() *Client {
 func (c *Client) FetchHTML(ctx context.Context, rawURL string) (string, error) {
 	if err := security.ValidateShareURL(rawURL); err != nil {
 		return "", err
+	}
+	if security.ShareProvider(rawURL) != "chatgpt" {
+		return "", &security.InvalidURLError{URL: rawURL, Reason: "expected a ChatGPT public share"}
 	}
 	client := c.httpClient()
 	clientCopy := *client
@@ -85,6 +96,9 @@ func (c *Client) FetchHTML(ctx context.Context, rawURL string) (string, error) {
 		if len(via) >= maxRedirects {
 			return errors.New("too many redirects")
 		}
+		if security.ShareProvider(req.URL.String()) != "chatgpt" {
+			return errors.New("redirect left the ChatGPT share hosts")
+		}
 		return security.ValidateShareURL(req.URL.String())
 	}
 
@@ -94,7 +108,7 @@ func (c *Client) FetchHTML(ctx context.Context, rawURL string) (string, error) {
 	}
 	ua := c.UserAgent
 	if ua == "" {
-		ua = "chatgpt-share-page/1.0"
+		ua = shareDocumentUserAgent
 	}
 	request.Header.Set("User-Agent", ua)
 	request.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")

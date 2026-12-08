@@ -32,6 +32,14 @@ func (f *fakeFetcher) FetchHTML(ctx context.Context, rawURL string) (string, err
 	return f.page, f.err
 }
 
+func (f *fakeFetcher) ResolveGeminiShareURL(_ context.Context, rawURL string) (string, error) {
+	return rawURL, nil
+}
+
+func (f *fakeFetcher) FetchGemini(ctx context.Context, rawURL string) (string, error) {
+	return f.FetchHTML(ctx, rawURL)
+}
+
 func testPage(t *testing.T, title string) string {
 	return testPageWithMessages(t, title, 2)
 }

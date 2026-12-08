@@ -1,7 +1,7 @@
 {{define "message"}}
 <section class="msg msg-{{.Role}}" id="{{.Anchor}}" aria-label="{{.RoleLabel}}">
   <div class="msg-head">
-    <span class="msg-role {{.Role}}">{{if eq .Role "user"}}你{{else}}ChatGPT{{end}}</span>
+    <span class="msg-role {{.Role}}">{{if eq .Role "user"}}你{{else}}{{.ProviderName}}{{end}}</span>
     <a class="msg-anchor" href="#{{.Anchor}}" aria-label="定位这条消息">↗</a>
   </div>
   {{if .Media}}<div class="msg-media">{{range .Media}}{{.}}{{end}}</div>{{end}}
