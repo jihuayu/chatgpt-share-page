@@ -35,21 +35,25 @@
     try {
       parsed = new URL(rawURL);
     } catch (error) {
-      throw new Error("请粘贴完整的 ChatGPT 分享链接。");
+      throw new Error("请粘贴完整的 ChatGPT 或 Gemini 分享链接。");
     }
     var host = parsed.hostname.toLowerCase();
-    var allowedHost =
+    var chatGPTHost =
       host === "chatgpt.com" ||
       host === "www.chatgpt.com" ||
       host === "chat.openai.com" ||
       host === "www.chat.openai.com";
+    var allowedPath =
+      (chatGPTHost && /^\/share\/[^/]+\/?$/.test(parsed.pathname)) ||
+      (host === "gemini.google.com" && /^\/share\/[a-zA-Z0-9]+\/?$/.test(parsed.pathname)) ||
+      (host === "share.gemini.google" && /^\/[a-zA-Z0-9]+\/?$/.test(parsed.pathname));
     if (
       parsed.protocol !== "https:" ||
-      !allowedHost ||
-      !/^\/share\/[^/]+\/?$/.test(parsed.pathname)
+      parsed.username || parsed.password || parsed.port ||
+      !allowedPath
     ) {
       throw new Error(
-        "请使用 chatgpt.com/share/ 或 chat.openai.com/share/ 开头的 HTTPS 公开分享链接。",
+        "请使用 ChatGPT 或 Gemini 的 HTTPS 公开分享链接。",
       );
     }
   }

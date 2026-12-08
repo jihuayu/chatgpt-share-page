@@ -55,11 +55,9 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("init renderer: %w", err)
 	}
-	fetchClient := &fetcher.Client{
-		MaxHTMLSize:  cfg.MaxFetchBytes,
-		MaxRedirects: cfg.MaxRedirects,
-		UserAgent:    "chatgpt-share-page/1.0",
-	}
+	fetchClient := fetcher.NewClient()
+	fetchClient.MaxHTMLSize = cfg.MaxFetchBytes
+	fetchClient.MaxRedirects = cfg.MaxRedirects
 	purger := &cache.CloudflarePurger{
 		Token:  cfg.CloudflareAPIToken,
 		ZoneID: cfg.CloudflareZoneID,

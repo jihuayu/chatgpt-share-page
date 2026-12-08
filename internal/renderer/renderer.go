@@ -197,6 +197,7 @@ func (r *Renderer) RenderEmbed(snapshot *conversation.ConversationSnapshot) ([]b
 
 type viewData struct {
 	Title        string
+	ProviderName string
 	SourceURL    string
 	SourceHost   string
 	ImportedAt   string
@@ -211,20 +212,25 @@ type viewData struct {
 }
 
 type msgView struct {
-	Index       int
-	Anchor      string
-	Role        string
-	RoleLabel   string
-	CreatedAt   string
-	Hidden      bool
-	Blocks      []template.HTML
-	Citations   []template.HTML
-	Media       []template.HTML
-	Research    bool
-	ReportTitle string
+	Index        int
+	Anchor       string
+	Role         string
+	RoleLabel    string
+	ProviderName string
+	CreatedAt    string
+	Hidden       bool
+	Blocks       []template.HTML
+	Citations    []template.HTML
+	Media        []template.HTML
+	Research     bool
+	ReportTitle  string
 }
 
 func (r *Renderer) viewData(snapshot *conversation.ConversationSnapshot, script string, embed bool) (viewData, error) {
+	providerName := "ChatGPT"
+	if snapshot.Source.Provider == "gemini" {
+		providerName = "Gemini"
+	}
 	location := time.UTC
 	if tz := snapshot.Metadata.Timezone; tz != "" {
 		if loc, err := time.LoadLocation(tz); err == nil {
@@ -266,16 +272,17 @@ func (r *Renderer) viewData(snapshot *conversation.ConversationSnapshot, script 
 			}
 		}
 		view := msgView{
-			Index:       index + 1,
-			Anchor:      fmt.Sprintf("msg-%d", index+1),
-			Role:        msg.Role,
-			RoleLabel:   roleLabel(msg.Role),
-			Hidden:      msg.Hidden,
-			Blocks:      blocks,
-			Citations:   citations,
-			Media:       media,
-			Research:    msg.Research,
-			ReportTitle: "深度研究报告",
+			Index:        index + 1,
+			Anchor:       fmt.Sprintf("msg-%d", index+1),
+			Role:         msg.Role,
+			RoleLabel:    roleLabel(msg.Role),
+			ProviderName: providerName,
+			Hidden:       msg.Hidden,
+			Blocks:       blocks,
+			Citations:    citations,
+			Media:        media,
+			Research:     msg.Research,
+			ReportTitle:  "深度研究报告",
 		}
 		if msg.Research {
 			for _, block := range msg.Blocks {
@@ -295,6 +302,7 @@ func (r *Renderer) viewData(snapshot *conversation.ConversationSnapshot, script 
 	}
 	return viewData{
 		Title:        snapshot.Title,
+		ProviderName: providerName,
 		SourceURL:    snapshot.Source.URL,
 		SourceHost:   hostOf(snapshot.Source.URL),
 		ImportedAt:   snapshot.ImportedAt.In(location).Format("2006-01-02 15:04 MST"),

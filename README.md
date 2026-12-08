@@ -4,7 +4,7 @@
   <img src="web/static/logo.png" alt="ChatGPT Share Page logo" width="160">
 </p>
 
-Self-hosted archival for public ChatGPT share links. The service imports a
+Self-hosted archival for public ChatGPT and Gemini share links. The service imports a
 shared conversation once, normalizes it into a stable model, and publishes
 immutable full-page and embeddable HTML snapshots backed by SQLite.
 
@@ -13,10 +13,12 @@ ChatGPT and OpenAI are trademarks of their respective owner.
 
 ## Features
 
-- Imports public `chatgpt.com/share/...` and legacy `chat.openai.com/share/...`
-  links.
-- Supports current React Router streaming payloads and legacy `__NEXT_DATA__`
-  payloads.
+- Imports public `chatgpt.com/share/...`, legacy `chat.openai.com/share/...`,
+  `gemini.google.com/share/...` and `share.gemini.google/...` links.
+- Supports visible text turns in Octane share pages, plus React Router
+  streaming and legacy `__NEXT_DATA__` payloads.
+- Archives Gemini's public text transcript. The Google-hosted interactive
+  widgets, research views and attachments are outside this import format.
 - Stores metadata and revision state in SQLite using WAL mode.
 - Writes raw payloads, normalized snapshots, and rendered HTML to persistent
   storage.
@@ -30,7 +32,7 @@ The detailed architecture and security model are documented in
 [docs/design.md](docs/design.md).
 
 ```text
-ChatGPT Share URL -> fetch -> extract -> normalize
+Public share URL -> fetch -> extract -> normalize
     -> SQLite (metadata, revisions, token hashes)
     -> files (raw.json, snapshot.json, page.html, embed.html)
     -> /c/<slug>/r/<revision> and /e/<slug>/r/<revision>
@@ -68,7 +70,7 @@ If the package requires authentication, log in with a GitHub token that has
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u <github-username> --password-stdin
 ```
 
-Open `http://localhost:8080`, submit a public ChatGPT share URL, and store the
+Open `http://localhost:8080`, submit a public ChatGPT or Gemini share URL, and store the
 management token returned for a newly created snapshot. The plaintext token is
 shown once and cannot be recovered later.
 

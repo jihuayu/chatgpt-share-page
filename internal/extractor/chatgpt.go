@@ -12,10 +12,27 @@ var (
 	nextDataRE      = regexp.MustCompile(`(?is)<script[^>]+id=["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
 )
 
+func textNode(id, role, content string) map[string]any {
+	return map[string]any{
+		"message": map[string]any{
+			"id":     id,
+			"author": map[string]any{"role": role},
+			"content": map[string]any{
+				"content_type": "text",
+				"parts":        []any{content},
+			},
+		},
+	}
+}
+
 // ExtractConversation finds the current conversation in a share page payload.
-// It tries React Router streaming payloads first, then falls back to the
-// legacy __NEXT_DATA__ script tag.
+// It reads Octane documents and also supports React Router streaming and
+// legacy __NEXT_DATA__ payloads.
 func ExtractConversation(page string) (map[string]any, error) {
+	if conversation, err := extractOctane(page); conversation != nil || err != nil {
+		return conversation, err
+	}
+
 	for _, match := range streamEnqueueRE.FindAllStringSubmatch(page, -1) {
 		if len(match) < 2 {
 			continue

@@ -22,7 +22,7 @@ import (
 )
 
 // extractorVersion identifies the payload extraction/normalization pipeline.
-const extractorVersion = "e1"
+const extractorVersion = "e2"
 
 // StorageError indicates a SQLite or filesystem write failure.
 type StorageError struct{ Err error }
@@ -73,6 +73,8 @@ type ImportResult struct {
 // tests can substitute a stub.
 type Fetcher interface {
 	FetchHTML(ctx context.Context, rawURL string) (string, error)
+	ResolveGeminiShareURL(ctx context.Context, rawURL string) (string, error)
+	FetchGemini(ctx context.Context, canonicalURL string) (string, error)
 }
 
 // Service wires together the pipeline dependencies.
@@ -134,11 +136,19 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (*ImportResult,
 	}
 	defer func() { <-s.sem }()
 
-	shareID := security.ExtractShareID(req.URL)
+	resolveCtx, cancel := context.WithTimeout(ctx, s.cfg.FetchTimeout)
+	source, err := s.resolveSource(resolveCtx, req.URL)
+	cancel()
+	if err != nil {
+		return nil, err
+	}
+	req.URL = source
+	provider := security.ShareProvider(source)
+	shareID := security.ExtractShareID(source)
 	if shareID == "" {
 		return nil, &security.InvalidURLError{URL: req.URL, Reason: "path must match /share/<share-id>"}
 	}
-	if existing, err := s.store.GetSnapshotByShareID(ctx, "chatgpt", shareID); err == nil {
+	if existing, err := s.store.GetSnapshotByShareID(ctx, provider, shareID); err == nil {
 		if existing.Status == "active" {
 			return s.resultFor(existing, existing.ActiveRevision, "", true, false), nil
 		}
@@ -200,7 +210,7 @@ func (s *Service) Import(ctx context.Context, req ImportRequest) (*ImportResult,
 	}
 	s.log.Info("snapshot imported",
 		"snapshot_id", snapshot.ID, "slug", slug, "revision", revisionID,
-		"source_host", "chatgpt.com", "messages", snapshot.Metadata.MessageCount)
+		"source_provider", provider, "messages", snapshot.Metadata.MessageCount)
 	return s.resultFor(row, revisionID, token, false, true), nil
 }
 
@@ -436,6 +446,13 @@ func (s *Service) activeOptions(ctx context.Context, snap *storage.Snapshot) (co
 }
 
 // buildSnapshot fetches, extracts and normalizes a share URL.
+func (s *Service) resolveSource(ctx context.Context, rawURL string) (string, error) {
+	if security.ShareProvider(rawURL) == "gemini" {
+		return s.fetcher.ResolveGeminiShareURL(ctx, rawURL)
+	}
+	return rawURL, nil
+}
+
 func (s *Service) buildSnapshot(ctx context.Context, req ImportRequest, snapshotID string, options conversation.Options) (*conversation.ConversationSnapshot, []byte, error) {
 	timeout := s.cfg.FetchTimeout
 	if req.TimeoutSeconds > 0 {
@@ -446,11 +463,22 @@ func (s *Service) buildSnapshot(ctx context.Context, req ImportRequest, snapshot
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	page, err := s.fetcher.FetchHTML(fetchCtx, req.URL)
+	sourceURL, err := s.resolveSource(fetchCtx, req.URL)
 	if err != nil {
 		return nil, nil, err
 	}
-	conversationMap, err := extractor.ExtractConversation(page)
+	provider := security.ShareProvider(sourceURL)
+	fetch := s.fetcher.FetchHTML
+	extract := extractor.ExtractConversation
+	if provider == "gemini" {
+		fetch = s.fetcher.FetchGemini
+		extract = extractor.ExtractGeminiConversation
+	}
+	payload, err := fetch(fetchCtx, sourceURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	conversationMap, err := extract(payload)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -458,11 +486,12 @@ func (s *Service) buildSnapshot(ctx context.Context, req ImportRequest, snapshot
 	if err != nil {
 		return nil, nil, &StorageError{Err: fmt.Errorf("encode raw conversation: %w", err)}
 	}
-	snapshot, err := conversation.Normalize(conversationMap, req.URL, options, time.Now())
+	snapshot, err := conversation.Normalize(conversationMap, sourceURL, options, time.Now())
 	if err != nil {
 		return nil, nil, err
 	}
 	snapshot.ID = snapshotID
+	snapshot.Source.Provider = provider
 	return snapshot, raw, nil
 }
 

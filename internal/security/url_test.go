@@ -4,6 +4,8 @@ import "testing"
 
 func TestValidateShareURL(t *testing.T) {
 	valid := []string{
+		"https://share.gemini.google/l0Qbcd",
+		"https://gemini.google.com/share/example123",
 		"https://chatgpt.com/share/abc-123",
 		"https://www.chatgpt.com/share/abc",
 		"https://chat.openai.com/share/abc",
@@ -18,8 +20,10 @@ func TestValidateShareURL(t *testing.T) {
 
 	invalid := []string{
 		"",
-		"chatgpt.com/share/abc",                 // missing scheme
-		"http://chatgpt.com/share/abc",          // non-https
+		"chatgpt.com/share/abc",        // missing scheme
+		"http://chatgpt.com/share/abc", // non-https
+		"https://gemini.google.com/app/abc",
+		"https://share.gemini.google/foo/bar",
 		"https://evil.com/share/abc",            // wrong host
 		"https://chatgpt.com.evil.com/share/x",  // suffix host
 		"https://chatgpt.com/c/abc",             // wrong path
